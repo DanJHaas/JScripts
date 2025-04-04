@@ -1,0 +1,10 @@
+/__pycache__
+/Lib
+/Scripts
+/lasthash
+MCsnapshotDev.code-workspace
+pyvenv.cfg
+fileserver.py
+fileutilz.py
+zippacks.py
+updateserver.py

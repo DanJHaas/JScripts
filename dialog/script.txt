@@ -1,0 +1,13 @@
+!actor george -2 -60 -2 armorer west
+!actor henry 1 -60 -2 butcher east
+!actor mom 1 -60 1 butcher east
+!actor dad -2 -60 1 butcher east
+!exitunseen 5
+george: hi iam george
+henry: hi iam henry
+george: you are stoopid @p
+player: fuck you
+player: you suck eggs
+!pause 1s
+henry: i kill u 
+/function cutscene:scripts/script2
