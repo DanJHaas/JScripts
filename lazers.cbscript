@@ -1,0 +1,50 @@
+dir "G:\MultiMC\instances\JeremyMapDev\.minecraft\saves\DevMolment"
+desc "LAZERS"
+
+import common
+import math
+
+reset
+
+end
+
+function detect_collision()
+	/particle minecraft:electric_spark ~ ~ ~ 0.001 0.001 0.001 0 1 force
+	as @a[distance=..0.4]
+		if @s[gamemode=adventure]
+			unless @s[nbt={HurtTime:0}]
+				as @s
+					# ray collided with player
+					# player_collide()
+					/damage @s 25 trident
+				end
+			end
+		else
+			as @s
+				tell @s "I've Been HIT!"
+			end
+		end
+	end
+end
+
+function raycast_line()
+
+	as create @Marker
+		/data modify entity @s Rotation set from entity @n[tag=lazerEmitter] Rotation
+		for i = 1 to 105
+			move @s ^ ^ ^0.1
+
+			at @s ~ ~ ~
+				detect_collision()
+			end
+		end
+
+		/kill @s
+	end
+end
+
+clock tick
+	as @e[tag=lazerEmitter] at @s ~ ~1.6 ~
+		raycast_line()
+	end
+end

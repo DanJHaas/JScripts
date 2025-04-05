@@ -1,0 +1,1 @@
+cbscript.lnk "C:\Users\Default Cube\Documents\Code\MCsnapshotDev\wands.cbscript"
