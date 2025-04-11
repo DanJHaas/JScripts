@@ -8,3 +8,5 @@ fileserver.py
 fileutilz.py
 zippacks.py
 updateserver.py
+cbscript.lnk
+compileWands.bat

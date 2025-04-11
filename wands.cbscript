@@ -180,7 +180,7 @@ end
 function wand_shrink()
 	force = 2
 	at @s ^ ^ ^0.0 at ~ ~1.625 ~ rotated @s
-		/function loop:shrink_ray/play_once
+		
 		as create @ShrinkDart
 			@s.age = 140
 			@s.move_entity(pitch, yaw, force)
@@ -218,11 +218,10 @@ function wand_heal()
 	if @s[nbt={active_effects:[{id:"minecraft:regeneration"}]}] at @s
 		/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
 		tell @s "{RCant Heal{-, Regen already active"
-		/xp add @s $lmao points
+		
 		@s.action = 0
 	else
 		# 1 heart
-		/function loop:healing_rod1/play_once
 		tell @s "{GHealing!"
 		/execute at @s run effect give @a[distance=..2] minecraft:regeneration 3 2 true
 		/execute at @s run particle minecraft:heart ~ ~ ~ 1 0 1 1 100 force
@@ -237,11 +236,11 @@ function wand_heal2()
 	if @s[nbt={active_effects:[{id:"minecraft:regeneration"}]}] at @s
 		/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
 		tell @s "{RCant Heal{-, Regen already active"
-		/xp add @s $lmao points
+		
 		@s.action = 0
 	else
 		# 1 heart
-		/function loop:healing_rod1/play_once
+		
 		tell @s "{GHealing!"
 		/execute at @s run effect give @a[distance=..3] minecraft:instant_health 1 0
 		/execute at @s run effect give @a[distance=..3] minecraft:regeneration 1 4
@@ -257,11 +256,11 @@ function wand_heal3()
 	if @s[nbt={active_effects:[{id:"minecraft:regeneration"}]}] at @s
 		/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
 		tell @s "{RCant Heal{-, Regen already active"
-		/xp add @s $lmao points
+		
 		@s.action = 0
 	else
 		# 1 heart
-		/function loop:healing_rod1/play_once
+		
 		tell @s "{GHealing!"
 		/execute at @s run effect give @a[distance=..3] minecraft:instant_health 1 1
 		/execute at @s run effect give @a[distance=..3] minecraft:regeneration 1 4
@@ -277,11 +276,11 @@ function wand_speed()
 	if @s[nbt={active_effects:[{id:"minecraft:speed"}]}] at @s
 		/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
 		tell @s "{RCant Boost{-, Speed already active"
-		/xp add @s $lmao points
+		
 		@s.action = 0
 	else
 		# 1 heart
-		/function loop:healing_rod1/play_once
+		
 		tell @s "{GBoost!"
 		/execute at @s run effect give @s minecraft:speed 2 2
 		/execute at @s run particle minecraft:cloud ~ ~.25 ~ 1 0 1 0 100 force
@@ -318,7 +317,6 @@ end
 # ######### WAND CLICK LOGIC ###########
 
 function check_wand()
-
 	switch @s.SelectedWand
 		case $idx in $range(0,$len($Wands))
 			$wand_name = $Wands[$idx][0]
@@ -326,7 +324,7 @@ function check_wand()
 			$wand_cd = $Wands[$idx][2]
 			$wand_display_name = $Wands[$idx][3]
 			
-			if @s.mana >= $wand_cost unless @s[$wand_name_cd]
+			if @s.mana >= 1 unless @s[$wand_name_cd]
 				/scoreboard players remove @s[gamemode=adventure] mana $wand_cost
 				/execute if function $namespace:wand_$wand_name run scoreboard players set @s[gamemode=adventure] $wand_name_cd $wand_cd
 				@s.action = 0
