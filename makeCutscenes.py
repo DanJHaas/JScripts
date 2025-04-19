@@ -20,7 +20,7 @@
 !speed <time(s|t)>
 !force <x y z> <distance> <direction>
 !actor <name> <x y z> <villager_type> <north|south|east|west>
-### TODO ### !actorlook <name> <x y z>
+### TODO ### !lookat <all|name> <x y z>
 !pause <time(s|t)>
 !exitunseen <distance>
 !function <function_name>
@@ -31,28 +31,28 @@
 ~~~ info ~~~
 
 direction = [
-north,
-south,
-east,
-west
+	north,
+	south,
+	east,
+	west
 ]
 
 villager_type = [
-none,
-armorer,
-butcher,
-cartographer,
-cleric,
-farmer,
-fisherman,
-fletcher,
-leatherworker,
-librarian,
-mason,
-nitwit,
-shepherd,
-toolsmith,
-weaponsmith
+	none,
+	armorer,
+	butcher,
+	cartographer,
+	cleric,
+	farmer,
+	fisherman,
+	fletcher,
+	leatherworker,
+	librarian,
+	mason,
+	nitwit,
+	shepherd,
+	toolsmith,
+	weaponsmith
 ]
 
 ~~~~~~~~~~~~
@@ -363,13 +363,6 @@ if __name__ == "__main__":
 
 
 '''
-shitchangelog
-
-11:30pm 3/31/25
--(fixed) dialog continued from another dialog would not correctly display above villager
-head
-
-
 
 TODO: 
 direction = [

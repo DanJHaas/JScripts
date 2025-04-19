@@ -1,4 +1,5 @@
 $marker = $'"Marker:1b, Invisible:1b, NoGravity:1b, Invulnerable:1b, Silent:1b"'
+import math
 
 define @Entity: @e
 	x: Pos[0] double
@@ -26,6 +27,17 @@ define @Entity: @e
 	noai: NoAI byte 1
 	air: Air short 1
     tele_duration: teleport_duration int 1
+
+	function move_entity(pitch, yaw, force)
+		@s.vx = ((-sin(yaw)) * cos(pitch))/1000 * force
+		@s.vy = (-sin(pitch)) * force
+		coef1 = cos(yaw)
+		coef2 = cos(pitch)
+		@s.vz = (coef1 * coef2)/1000 * force
+
+		@s.rx = -pitch * 1000
+		@s.ry = -yaw * 1000
+	end
 end
 
 define @Marker: @e[type=marker, tag=lazerBeam]

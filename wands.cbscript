@@ -3,18 +3,39 @@ desc "magic wands for jeremy"
 
 import common
 import math
-# Name, Cost, cooldown, Slot
+
+
+#		Wands
+# Name, Cost, CD(Sec), Slot
+
 $Wands = [
-	["smallfireball", 2, 40, "Fireball Wand"],
-	["heal", 4, 130, "Healing Wand"],
-	["fireball", 4, 80, "Rocket Launcher"],
-	["tranq", 9, 80, "Tranquilizer"],
-	["heal2", 12, 130, "okay-ish Healing Wand"],
-	["heal3", 15, 130, "great Healing Wand++"],
-	["speed", 20, 100, "Speed Wand"],
-	["harming", 10, 60, "Harming Wand"],
-	["jump", 1, 1, "Cloud Wand"],
+	["charge", 			8,  9,   1],
+	["spin",   			7,  12,  2],
+	["heal_bolt", 		9,  12,  1],
+	["battle_field", 	11, 11,  2],
+	["smoke_bomb", 		8,  8,   1],
+	["slow_bomb", 		9,  9,   2],
+	["golem", 			10, 10,  1],
+	["guard", 			7,  9,   2],
+	["anvil", 			8,  9,   1],
+	["heal_fountain", 	12, 12,  2],
 ]
+
+
+$Classes = 5
+
+
+# $Wands = [
+# 	["smallfireball", 2, 40, "Fireball Wand"],
+# 	["heal", 4, 130, "Healing Wand"],
+# 	["fireball", 4, 80, "Rocket Launcher"],
+# 	["tranq", 9, 80, "Tranquilizer"],
+# 	["heal2", 12, 130, "okay-ish Healing Wand"],
+# 	["heal3", 15, 130, "great Healing Wand++"],
+# 	["speed", 20, 100, "Speed Wand"],
+# 	["harming", 10, 60, "Harming Wand"],
+# 	["jump", 1, 1, "Cloud Wand"],
+# ]
 
 $Proj_Distance = 64
 
@@ -26,20 +47,18 @@ reset
     /scoreboard objectives remove right_click
 	/scoreboard objectives add right_click minecraft.used:minecraft.carrot_on_a_stick
     @a.right_click = False
+	for $idx in $range(0,$len($Wands))
+		$wand_name = $Wands[$idx][0]
+		/scoreboard players add @a $wand_name_cd 0
+	end
 end
 
 # ######### PROJECTILE LOGIC ###########
 
+
+
 define @Fireball: @Entity[type=fireball,tag=jmFireball]
 	create {Tags:["jmFireball"], HasBeenShot:1b}
-	
-	function move_entity(pitch, yaw, force)
-		@s.vx = ((-sin(yaw)) * cos(pitch))/1000 * force
-		@s.vy = (-sin(pitch)) * force
-		coef1 = cos(yaw)
-		coef2 = cos(pitch)
-		@s.vz = (coef1 * coef2)/1000 * force
-	end
 
 	function proj_1_age()
 		at @s unless @p[distance=..$Proj_Distance]
@@ -49,16 +68,7 @@ define @Fireball: @Entity[type=fireball,tag=jmFireball]
 end
 
 define @SmallFireball: @Entity[type=arrow,tag=jmsmallFireball]
-	create {Tags:["jmsmallFireball"], SoundEvent:"block.hanging_sign.hit", NoGravity:1b, HasBeenShot:1b, HasVisualFire:1b, Fire:300}
-	
-	function move_entity(pitch, yaw, force)
-		@s.vx = ((-sin(yaw)) * cos(pitch))/1000 * force
-		@s.vy = (-sin(pitch)) * force
-		coef1 = cos(yaw)
-		coef2 = cos(pitch)
-		@s.vz = (coef1 * coef2)/1000 * force
-		
-	end
+	create {Tags:["jmsmallFireball"], SoundEvent:"block.hanging_sign.hit", NoGravity:0b, HasBeenShot:1b, HasVisualFire:1b, Fire:300, item:{id:"minecraft:bone",count:1}}
 
 	function proj_2_age()
 		# @s.vel = abs(@s.vx + @s.vy + @s.vx)
@@ -81,14 +91,6 @@ end
 
 define @TranqDart: @Entity[type=arrow,tag=jmTranqArrow]
 	create {Tags:["jmTranqArrow"], SoundEvent:"block.hanging_sign.hit", NoGravity:1b, HasBeenShot:1b, item:{id:"minecraft:tipped_arrow",components:{"minecraft:potion_contents":{potion:"minecraft:slowness"}}}}
-	
-	function move_entity(pitch, yaw, force)
-		@s.vx = ((-sin(yaw)) * cos(pitch))/1000 * force
-		@s.vy = (-sin(pitch)) * force
-		coef1 = cos(yaw)
-		coef2 = cos(pitch)
-		@s.vz = (coef1 * coef2)/1000 * force
-	end
 
 	function proj_3_age()
 		@s.age --
@@ -106,13 +108,6 @@ end
 define @ShrinkDart: @Entity[type=arrow,tag=jmShrinkArrow]
 	create {Tags:["jmShrinkArrow"], NoGravity:1b, HasBeenShot:1b, SoundEvent:"block.hanging_sign.hit", ShotAtAngle:1b, LifeTime: 100}
 	
-	function move_entity(pitch, yaw, force)
-		@s.vx = ((-sin(yaw)) * cos(pitch)) / 1000 * force
-		@s.vy = (-sin(pitch)) * force
-		coef1 = cos(yaw)
-		coef2 = cos(pitch)
-		@s.vz = (coef1 * coef2) / 1000 * force
-	end
 
 	function proj_4_age()
 		@s.age --
@@ -129,14 +124,6 @@ end
 
 define @HarmDart: @Entity[type=arrow,tag=jmHarmArrow]
 	create {Tags:["jmHarmArrow"], SoundEvent:"block.hanging_sign.hit", NoGravity:1b, HasBeenShot:1b, item:{id:"minecraft:tipped_arrow",components:{"minecraft:potion_contents":{potion:"minecraft:strong_harming"}}}}
-	
-	function move_entity(pitch, yaw, force)
-		@s.vx = ((-sin(yaw)) * cos(pitch))/1000 * force
-		@s.vy = (-sin(pitch)) * force
-		coef1 = cos(yaw)
-		coef2 = cos(pitch)
-		@s.vz = (coef1 * coef2)/1000 * force
-	end
 
 	function proj_5_age()
 		@s.age --
@@ -154,20 +141,13 @@ end
 define @FartDart: @Entity[type=experience_bottle,tag=jmXpArrow]
 	create {Tags:["jmXpArrow"], SoundEvent:"block.hanging_sign.hit", NoGravity:1b, HasBeenShot:1b, item:{id:"minecraft:tipped_arrow",components:{"minecraft:potion_contents":{potion:"minecraft:strong_harming"}}}}
 	
-	function move_entity(pitch, yaw, force)
-		@s.vx = ((-sin(yaw)) * cos(pitch))/1000 * force
-		@s.vy = (-sin(pitch)) * force
-		coef1 = cos(yaw)
-		coef2 = cos(pitch)
-		@s.vz = (coef1 * coef2)/1000 * force
-	end
 end
 
 
 # ######### WAND LOGIC ###########
 
 
-function wand_fireball()
+function fireball_wand()
 	force = 5
 	at @s ~ ~1.6 ~ rotated @s 
 		as create @Fireball 
@@ -177,7 +157,7 @@ function wand_fireball()
 	/return 1
 end
 
-function wand_shrink()
+function shrink_wand()
 	force = 2
 	at @s ^ ^ ^0.0 at ~ ~1.625 ~ rotated @s
 		
@@ -189,10 +169,10 @@ function wand_shrink()
 	/return 1
 end
 
-function wand_smallfireball()
+function charge_wand()
 	force = 2
-	at @s ^ ^ ^0.0 at ~ ~1.625 ~ rotated @s
-		/playsound minecraft:entity.blaze.shoot voice @s ~ ~ ~ 1 1
+	/playsound minecraft:entity.blaze.shoot voice @s ~ ~ ~ 1 1
+	at @s ^ ^ ^0.0 at ~ ~1.625 ~
 		as create @SmallFireball
 			@s.age = 140
 			@s.move_entity(pitch, yaw, force)
@@ -201,7 +181,7 @@ function wand_smallfireball()
 	/return 1
 end
 
-function wand_tranq()
+function tranq_wand()
 	force = 2
 	at @s ^ ^ ^0.0 at ~ ~1.625 ~ rotated @s
 		/playsound minecraft:entity.breeze.hurt voice @s ~ ~ ~ 1 2
@@ -213,7 +193,7 @@ function wand_tranq()
 	/return 1
 end
 
-function wand_heal()
+function spin_wand()
 	$lmao = $Wands[2][1]
 	if @s[nbt={active_effects:[{id:"minecraft:regeneration"}]}] at @s
 		/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
@@ -231,7 +211,7 @@ function wand_heal()
 	/return run scoreboard players get @s action
 end
 
-function wand_heal2()
+function heal2_wand()
 	$lmao = $Wands[6][1]
 	if @s[nbt={active_effects:[{id:"minecraft:regeneration"}]}] at @s
 		/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
@@ -251,7 +231,7 @@ function wand_heal2()
 	/return run scoreboard players get @s action
 end
 
-function wand_heal3()
+function heal3_wand()
 	$lmao = $Wands[7][1]
 	if @s[nbt={active_effects:[{id:"minecraft:regeneration"}]}] at @s
 		/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
@@ -271,7 +251,7 @@ function wand_heal3()
 	/return run scoreboard players get @s action
 end
 
-function wand_speed()
+function speed_wand()
 	$lmao = $Wands[8][1]
 	if @s[nbt={active_effects:[{id:"minecraft:speed"}]}] at @s
 		/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
@@ -290,7 +270,7 @@ function wand_speed()
 	/return run scoreboard players get @s action
 end
 
-function wand_harming()
+function harming_wand()
 	force = 2
 	at @s ^ ^ ^0.0 at ~ ~1.625 ~ rotated @s
 		/playsound minecraft:entity.breeze.hurt voice @s ~ ~ ~ 1 2
@@ -302,7 +282,7 @@ function wand_harming()
 	/return 1
 end
 
-function wand_jump()
+function jump_wand()
 	force = 5
 	at @s ^ ^ ^0.2 at ~ ~1.625 ~ rotated @s
 		/playsound minecraft:entity.breeze.hurt voice @s ~ ~ ~ 1 2
@@ -321,12 +301,12 @@ function check_wand()
 		case $idx in $range(0,$len($Wands))
 			$wand_name = $Wands[$idx][0]
 			$wand_cost = $Wands[$idx][1]
-			$wand_cd = $Wands[$idx][2]
-			$wand_display_name = $Wands[$idx][3]
+			$wand_cd = $Wands[$idx][2] * 20
+			# $wand_slot = $Wands[$idx][3]
 			
 			if @s.mana >= 1 unless @s[$wand_name_cd]
 				/scoreboard players remove @s[gamemode=adventure] mana $wand_cost
-				/execute if function $namespace:wand_$wand_name run scoreboard players set @s[gamemode=adventure] $wand_name_cd $wand_cd
+				/execute if function $namespace:$wand_name_wand run scoreboard players set @s[gamemode=adventure] $wand_name_cd $wand_cd
 				@s.action = 0
 			else
 				/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
@@ -349,11 +329,67 @@ function check_right_click()
 	end
 end
 
+$on_cd_color = 16711680
+$off_cd_color = 65280
+
 function cooldown()
+
+	####### COOLDOWNS ############
+
 	for $idx in $range(0,$len($Wands))
 		$wand_name = $Wands[$idx][0]
+		$wand_slot = $Wands[$idx][3]
+
 		/execute if score @s $wand_name_cd matches 1.. run scoreboard players remove @s $wand_name_cd 1
 	end
+
+	##############################
+	######## WAND COLORS #########
+	switch @s.Class
+		case $classid in $range(0, $Classes - 1)
+			$index = $classid * 2
+			$wand1_name = $Wands[$index][0]
+			$wand1_slot = $Wands[$index][3]
+			$wand2_name = $Wands[$index + 1][0]
+			$wand2_slot = $Wands[$index + 1][3]
+
+			if @s[$wand1_name_cd]
+				/scoreboard players set @s wand$wand1_slotstatus $on_cd_color
+			else
+				/scoreboard players set @s wand$wand1_slotstatus $off_cd_color
+			end
+
+			if @s[$wand2_name_cd]
+				/scoreboard players set @s wand$wand2_slotstatus $on_cd_color
+			else
+				/scoreboard players set @s wand$wand2_slotstatus $off_cd_color
+			end
+		end
+	end
+
+	#############################
+	######### CLASS HANDLER #####
+	
+	switch @s.IDs
+		case $playerid in $range(1, 10)
+			$idoffset = $playerid - 1
+			switch @s.Class
+				case $classid in $range(0, $Classes - 1)
+					
+					$index = $classid * 2
+					$wand1_name = $Wands[$index][0]
+					$wand1_slot = $Wands[$index][3]
+					$wand2_name = $Wands[$index + 1][0]
+					$wand2_slot = $Wands[$index + 1][3]
+					/execute as @s if score @s IDs matches $playerid positioned 100 -63 100 positioned ~ ~$idoffset ~$classid run item modify block ~ ~ ~ container.$wand1_slot jm:wand$wand1_slot_timer
+					/execute as @s if score @s IDs matches $playerid positioned 100 -63 100 positioned ~ ~$idoffset ~$classid run item modify block ~ ~ ~ container.$wand2_slot jm:wand$wand2_slot_timer
+
+				end
+			end
+		end
+	end
+
+	############################
 
 	# switch @s.SelectedWand
 	# 	case $idx in $range(0,$len($Wands))
