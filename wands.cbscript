@@ -1,5 +1,5 @@
 dir "G:\MultiMC\instances\JeremyMapDev\.minecraft\saves\DevMolment"
-desc "magic wands for jeremy"
+desc "magic wands"
 
 import common
 import math
@@ -11,32 +11,22 @@ import math
 $Wands = [
 	["charge", 			8,  9,   1],
 	["spin",   			7,  12,  2],
+
 	["heal_bolt", 		9,  12,  1],
 	["battle_field", 	11, 11,  2],
+
 	["smoke_bomb", 		8,  8,   1],
 	["slow_bomb", 		9,  9,   2],
+
 	["golem", 			10, 10,  1],
-	["guard", 			7,  9,   2],
+	["guard", 			4,  5,   2],
+
 	["anvil", 			8,  9,   1],
 	["heal_fountain", 	12, 12,  2],
 ]
 
 
 $Classes = 5
-
-
-# $Wands = [
-# 	["smallfireball", 2, 40, "Fireball Wand"],
-# 	["heal", 4, 130, "Healing Wand"],
-# 	["fireball", 4, 80, "Rocket Launcher"],
-# 	["tranq", 9, 80, "Tranquilizer"],
-# 	["heal2", 12, 130, "okay-ish Healing Wand"],
-# 	["heal3", 15, 130, "great Healing Wand++"],
-# 	["speed", 20, 100, "Speed Wand"],
-# 	["harming", 10, 60, "Harming Wand"],
-# 	["jump", 1, 1, "Cloud Wand"],
-# ]
-
 $Proj_Distance = 64
 
 
@@ -44,6 +34,8 @@ reset
 
     /scoreboard objectives remove SelectedWand
 	/scoreboard objectives add SelectedWand dummy
+	/scoreboard objectives remove SelectedSlot
+	/scoreboard objectives add SelectedSlot dummy
     /scoreboard objectives remove right_click
 	/scoreboard objectives add right_click minecraft.used:minecraft.carrot_on_a_stick
     @a.right_click = False
@@ -55,243 +47,299 @@ end
 
 # ######### PROJECTILE LOGIC ###########
 
-
-
-define @Fireball: @Entity[type=fireball,tag=jmFireball]
+define @Fireball: @Entity[type=small_fireball,tag=jmFireball]
 	create {Tags:["jmFireball"], HasBeenShot:1b}
 
-	function proj_1_age()
+	function fireball_tick()
 		at @s unless @p[distance=..$Proj_Distance]
 			/kill @s
 		end
 	end
 end
 
-define @SmallFireball: @Entity[type=arrow,tag=jmsmallFireball]
-	create {Tags:["jmsmallFireball"], SoundEvent:"block.hanging_sign.hit", NoGravity:0b, HasBeenShot:1b, HasVisualFire:1b, Fire:300, item:{id:"minecraft:bone",count:1}}
+define @arrow: @Entity[type=arrow,tag=jmFireball]
+	create {Tags:["jmFireball"], HasBeenShot:1b}
 
-	function proj_2_age()
-		# @s.vel = abs(@s.vx + @s.vy + @s.vx)
-		# if @s.vel <= 50
+
+	function arrow_tick()
+		force = 2
+		yaw = 0
+		pitch = 0
+		for $idx in $range(0,4)
+			at ~ ~1.5 ~
+				yaw = ($idx * 90) + arrattRot
+				# pitch = 10
+				as create @arrow
+					@s.move_entity(pitch, yaw, force)
+				end
+			end
+		end
+
+		at @s unless @p[distance=..$Proj_Distance]
+			/kill @s
+		end
+	end
+end
+
+define @HealBolt: @Entity[type=armor_stand,tag=jmHealBolt]
+	create {Tags:["jmHealBolt"],Invisible:1b,DisabledSlots:4144959,equipment:{head:{id:"minecraft:bone_meal",count:1,components:{"minecraft:custom_model_data":{floats:[0.0]},"minecraft:item_model":"minecraft:groundmodel"}}}}
+
+	function hb_proj_tick()
+
+		at @s if @n[distance=..2,type=!player,tag=!jmHealBolt,tag=enemy]
+			@s.vx = 0
+			@s.vz = 0
+			/tag @s add HealCircle
+		end
+
+		as @s[tag=HealCircle] at @s
+			/function jm:dev/testme
+			if @n[type=player,distance=..2]
+				/effect give @n[type=player,distance=..2] instant_health 2 0
+				/kill @s
+			end
+		end
+
 		@s.age --
 		if @s.age == 0
 			/kill @s
 		end
-		at @s unless @p[distance=..$Proj_Distance]
+	end
+end
+
+$smoke_range = 3
+
+define @SmokeBomb: @Entity[type=armor_stand,tag=jmSmokeBomb]
+	create {Tags:["jmSmokeBomb"],Invisible:1b,DisabledSlots:4144959,equipment:{head:{id:"minecraft:bone_meal",count:1,components:{"minecraft:custom_model_data":{floats:[1.0]},"minecraft:item_model":"minecraft:groundmodel"}}}}
+
+	
+	function sb_proj_tick()
+		$fusetime = ($Wands[4][2] - 1) * 20
+		as @s[tag=jmSmokeBomb] at @s
+			if @s.age == $fusetime
+				/playsound minecraft:entity.generic.explode voice @a[distance=..10] ~ ~ ~
+				/effect give @a[distance=..$smoke_range] minecraft:blindness 5 1 true
+				/particle minecraft:poof ~ ~ ~ 1 1 1 0 2000 force
+				as @e[distance=..$smoke_range,tag=enemy]
+					/tag @s add blind
+					@s.blindTime = 5 * 20
+				end
+				/kill @s
+			end
+		end
+		@s.age --
+	end
+end
+
+define @SlowBomb: @Entity[type=armor_stand,tag=jmSlowBomb]
+	create {Tags:["jmSlowBomb"],Invisible:1b,DisabledSlots:4144959,equipment:{head:{id:"minecraft:bone_meal",count:1,components:{"minecraft:custom_model_data":{floats:[2.0]},"minecraft:item_model":"minecraft:groundmodel"}}}}
+
+	
+	function slb_proj_tick()
+		$fusetime = ($Wands[5][2] - 1) * 20
+		as @s[tag=jmSlowBomb] at @s
+			if @s.age == $fusetime
+				/playsound minecraft:entity.generic.explode voice @a[distance=..10] ~ ~ ~ 0.5 1
+				/summon area_effect_cloud ~ ~ ~ {Duration:60,potion_contents:{custom_color:5735679,custom_effects:[{id:"minecraft:slowness",amplifier:1,duration:40,show_particles:0b,show_icon:1b}]}}
+				/particle entity_effect{color:[0.341,0.580,1.000,1.00]} ~ ~ ~ 1 1 1 1 2000 force
+				/kill @s
+			end
+		end
+		@s.age --
+	end
+end
+
+define @Moodolph: @Entity[type=snow_golem,tag=jmMoodolph]
+	create {Tags:["jmMoodolph"],NoGravity:1b,Silent:1b,Glowing:1b,CustomNameVisible:1b,Health:6f,Pumpkin:0b,CustomName:{"bold":true,"color":"white","text":"Moodolph The Friendly Golem",shadow_color:-16718337},attributes:[{id:"minecraft:attack_damage",base:500},{id:"minecraft:attack_knockback",base:5},{id:"minecraft:attack_speed",base:1024},{id:"minecraft:burning_time",base:0},{id:"minecraft:follow_range",base:2048},{id:"minecraft:knockback_resistance",base:1},{id:"minecraft:max_health",base:6},{id:"minecraft:movement_speed",base:0.0},{id:"minecraft:safe_fall_distance",base:255},{id:"minecraft:scale",base:0.9},{id:"minecraft:step_height",base:2}],DeathLootTable:""}
+	
+	function moodolph_tick()
+		/execute as @e[type=minecraft:snowball] at @s run particle minecraft:cloud ~ ~ ~ 0.1 -1 0.11 0.1 2 force
+		as @s at @s
+			/particle minecraft:end_rod ~ ~-1 ~ 0.75 -1 0.75 0.01 2 force
+			/effect give @a[distance=..5] resistance 1 0
+			if @s.age <= 1
+				/playsound minecraft:entity.generic.explode voice @a[distance=..10] ~ ~ ~ 0.5 2
+				/particle minecraft:snowflake ~ ~ ~ 1 1 1 0 1000 force
+				/kill @s
+			end
+		end
+		@s.age --
+	end
+end
+
+define @XPFountain: @Entity[type=armor_stand,tag=jmXPFountain]
+	create {Tags:["jmXPFountain"],Invisible:1b,DisabledSlots:4144959,equipment:{head:{id:"minecraft:bone_meal",count:1,components:{"minecraft:custom_model_data":{floats:[3.0]},"minecraft:item_model":"minecraft:groundmodel"}}}}
+
+	
+	function xpfutn_tick()
+		as @s[tag=jmXPFountain] at @s
+			@s.age --
+			if @s.age % 40 == 0
+				/playsound minecraft:entity.experience_bottle.throw voice @a[distance=..10] ~ ~ ~ 0.5 1
+				/summon experience_orb ~ ~ ~ {Glowing:1b,Tags:["FountainOrb"],Value:5}
+				/execute store result entity @n[type=experience_orb,tag=FountainOrb] Motion[0] float 0.01 run random value -10..10
+				/execute store result entity @n[type=experience_orb,tag=FountainOrb] Motion[1] float 0.01 run random value 30..60
+				/execute store result entity @n[type=experience_orb,tag=FountainOrb] Motion[2] float 0.01 run random value -10..10
+
+			end
+		end
+
+		if @s.age == 0
 			/kill @s
 		end
-		/kill @SmallFireball[nbt={inGround:1b}]
-
-		/execute at @s if block ~ ~ ~ birch_fence run playsound minecraft:entity.blaze.shoot voice @a
-		/execute at @s if block ~ ~ ~ birch_fence run particle minecraft:flame ~ ~ ~ 0.2 0.2 0.2 0 50
-		/execute at @s if block ~ ~ ~ birch_fence run setblock ~ ~ ~ air
 		
 	end
 end
-
-define @TranqDart: @Entity[type=arrow,tag=jmTranqArrow]
-	create {Tags:["jmTranqArrow"], SoundEvent:"block.hanging_sign.hit", NoGravity:1b, HasBeenShot:1b, item:{id:"minecraft:tipped_arrow",components:{"minecraft:potion_contents":{potion:"minecraft:slowness"}}}}
-
-	function proj_3_age()
-		@s.age --
-		if @s.age == 0
-			/kill @s
-		end
-
-		at @s unless @p[distance=..$Proj_Distance]
-			/kill @s
-		end
-		/kill @TranqDart[nbt={inGround:1b}]
-	end
-end
-
-define @ShrinkDart: @Entity[type=arrow,tag=jmShrinkArrow]
-	create {Tags:["jmShrinkArrow"], NoGravity:1b, HasBeenShot:1b, SoundEvent:"block.hanging_sign.hit", ShotAtAngle:1b, LifeTime: 100}
-	
-
-	function proj_4_age()
-		@s.age --
-		if @s.age == 0
-			/kill @s
-		end
-		scan_enemies()
-		at @s unless @p[distance=..$Proj_Distance]
-			/kill @s
-		end
-		/kill @ShrinkDart[nbt={inGround:1b}]
-	end
-end
-
-define @HarmDart: @Entity[type=arrow,tag=jmHarmArrow]
-	create {Tags:["jmHarmArrow"], SoundEvent:"block.hanging_sign.hit", NoGravity:1b, HasBeenShot:1b, item:{id:"minecraft:tipped_arrow",components:{"minecraft:potion_contents":{potion:"minecraft:strong_harming"}}}}
-
-	function proj_5_age()
-		@s.age --
-		if @s.age == 0
-			/kill @s
-		end
-
-		at @s unless @p[distance=..$Proj_Distance]
-			/kill @s
-		end
-		/kill @HarmDart[nbt={inGround:1b}]
-	end
-end
-
-define @FartDart: @Entity[type=experience_bottle,tag=jmXpArrow]
-	create {Tags:["jmXpArrow"], SoundEvent:"block.hanging_sign.hit", NoGravity:1b, HasBeenShot:1b, item:{id:"minecraft:tipped_arrow",components:{"minecraft:potion_contents":{potion:"minecraft:strong_harming"}}}}
-	
-end
-
 
 # ######### WAND LOGIC ###########
 
-
-function fireball_wand()
-	force = 5
-	at @s ~ ~1.6 ~ rotated @s 
-		as create @Fireball 
-			@s.move_entity(pitch, yaw, force)
+function charge_tick()
+	
+	as @e[distance=..10,nbt={last_hurt_by_player_memory_time:99}]
+		on attacker if @s[tag=chrgEff] if @s.charge_cd >= 1
+			/effect clear @s minecraft:strength
+			/effect clear @s minecraft:speed
+			/tag @s remove chrgEff
+			tell @s "{RCharge Effects Removed!"
 		end
 	end
-	/return 1
-end
-
-function shrink_wand()
-	force = 2
-	at @s ^ ^ ^0.0 at ~ ~1.625 ~ rotated @s
-		
-		as create @ShrinkDart
-			@s.age = 140
-			@s.move_entity(pitch, yaw, force)
-		end
-	end
-	/return 1
 end
 
 function charge_wand()
-	force = 2
-	/playsound minecraft:entity.blaze.shoot voice @s ~ ~ ~ 1 1
-	at @s ^ ^ ^0.0 at ~ ~1.625 ~
-		as create @SmallFireball
-			@s.age = 140
-			@s.move_entity(pitch, yaw, force)
-		end
-	end
-	/return 1
+	/tag @s add chrgEff
+	/effect give @s minecraft:strength 3 1
+	/effect give @s minecraft:speed 3 2
+	
+	@s.action = 1
 end
 
-function tranq_wand()
-	force = 2
-	at @s ^ ^ ^0.0 at ~ ~1.625 ~ rotated @s
-		/playsound minecraft:entity.breeze.hurt voice @s ~ ~ ~ 1 2
-		as create @TranqDart
-			@s.age = 140
-			@s.move_entity(pitch, yaw, force)
-		end
-	end
-	/return 1
+$strbuffdur = 8
+$strbuffcd = ($Wands[1][2] - $strbuffdur) * 20
+
+function spin_tick()
+	$wand_name = $Wands[1][0]
+	/execute if score @s $wand_name_cd matches $strbuffcd run attribute @s minecraft:attack_damage modifier remove minecraft:spin_dmg
+	/execute if score @s $wand_name_cd matches $strbuffcd run tellraw @s [{text:"Damage Buffs Ran Out!",color:red}]
 end
 
 function spin_wand()
-	$lmao = $Wands[2][1]
-	if @s[nbt={active_effects:[{id:"minecraft:regeneration"}]}] at @s
-		/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
-		tell @s "{RCant Heal{-, Regen already active"
-		
-		@s.action = 0
+	/tag @s add spinDmg
+	/execute at @s as @e[tag=!spinDmg,distance=..3,tag=enemy] run damage @s 6
+	/tag @s remove spinDmg
+	/function jm:wands/spin_wand/apply_buff
+
+	if strBuff.temp > 0 
+		tell @s "(strBuff.temp) {GDamage Buffs Applied!"
 	else
-		# 1 heart
-		tell @s "{GHealing!"
-		/execute at @s run effect give @a[distance=..2] minecraft:regeneration 3 2 true
-		/execute at @s run particle minecraft:heart ~ ~ ~ 1 0 1 1 100 force
-		@s.action = 1
+		tell @s "{RNo Buffs Applied!"
 	end
 	
-	/return run scoreboard players get @s action
+	@s.action = 1
 end
 
-function heal2_wand()
-	$lmao = $Wands[6][1]
-	if @s[nbt={active_effects:[{id:"minecraft:regeneration"}]}] at @s
-		/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
-		tell @s "{RCant Heal{-, Regen already active"
-		
-		@s.action = 0
-	else
-		# 1 heart
-		
-		tell @s "{GHealing!"
-		/execute at @s run effect give @a[distance=..3] minecraft:instant_health 1 0
-		/execute at @s run effect give @a[distance=..3] minecraft:regeneration 1 4
-		/execute at @s run particle minecraft:heart ~ ~ ~ 1 0 1 1 100 force
-		@s.action = 1
-	end
-	
-	/return run scoreboard players get @s action
-end
-
-function heal3_wand()
-	$lmao = $Wands[7][1]
-	if @s[nbt={active_effects:[{id:"minecraft:regeneration"}]}] at @s
-		/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
-		tell @s "{RCant Heal{-, Regen already active"
-		
-		@s.action = 0
-	else
-		# 1 heart
-		
-		tell @s "{GHealing!"
-		/execute at @s run effect give @a[distance=..3] minecraft:instant_health 1 1
-		/execute at @s run effect give @a[distance=..3] minecraft:regeneration 1 4
-		/execute at @s run particle minecraft:heart ~ ~ ~ 1 0 1 1 100 force
-		@s.action = 1
-	end
-	
-	/return run scoreboard players get @s action
-end
-
-function speed_wand()
-	$lmao = $Wands[8][1]
-	if @s[nbt={active_effects:[{id:"minecraft:speed"}]}] at @s
-		/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
-		tell @s "{RCant Boost{-, Speed already active"
-		
-		@s.action = 0
-	else
-		# 1 heart
-		
-		tell @s "{GBoost!"
-		/execute at @s run effect give @s minecraft:speed 2 2
-		/execute at @s run particle minecraft:cloud ~ ~.25 ~ 1 0 1 0 100 force
-		@s.action = 1
-	end
-	
-	/return run scoreboard players get @s action
-end
-
-function harming_wand()
+function heal_bolt_wand()
 	force = 2
 	at @s ^ ^ ^0.0 at ~ ~1.625 ~ rotated @s
-		/playsound minecraft:entity.breeze.hurt voice @s ~ ~ ~ 1 2
-		as create @HarmDart
-			@s.age = 140
+		/playsound minecraft:entity.breeze.hurt voice @s ~ ~ ~ 0.5 2
+		as create @HealBolt
+			@s.age = 5 * 20
 			@s.move_entity(pitch, yaw, force)
 		end
 	end
-	/return 1
+	@s.action = 1
 end
 
-function jump_wand()
-	force = 5
-	at @s ^ ^ ^0.2 at ~ ~1.625 ~ rotated @s
-		/playsound minecraft:entity.breeze.hurt voice @s ~ ~ ~ 1 2
-		as create @FartDart
-			@s.age = 140
-			@s.move_entity(pitch, yaw, force)
+function battle_field_tick()
+	as @s[tag=BattleFieldAOE] if @s.BFTimer > 0
+		@s.BFTimer --
+		if @s.BFTimer % 10 == 0
+			/playsound minecraft:block.amethyst_cluster.place voice @a[distance=..3] ~ ~ ~ 0.5 1
+			/execute at @s as @e[tag=enemy,distance=..3] run damage @s 2
+			/execute at @s at @a[distance=..3] run summon experience_orb ~ ~ ~ {Glowing:1b,Value:5}
+			/function jm:dev/testme
+		end
+	else
+		/tag @s remove BattleFieldAOE
+	end
+	@s.action = 1
+end
+
+function battle_field_wand()
+	/tag @s add BattleFieldAOE
+	@s.BFTimer = 5 * 20
+	@s.action = 1
+end
+
+function smoke_bomb_wand()
+	/playsound minecraft:block.vault.activate voice @a[distance=..10] ~ ~ ~ 0.5 1
+	as create @SmokeBomb
+		@s.age = 200
+	end
+	@s.action = 1
+end
+
+function slow_bomb_wand()
+	/playsound minecraft:block.vault.activate voice @a[distance=..10] ~ ~ ~ 0.5 1
+	as create @SlowBomb
+		@s.age = 200
+	end
+	@s.action = 1
+end
+
+function golem_wand()
+	/playsound minecraft:block.snow.break voice @a[distance=..10] ~ ~ ~ 0.5 0.1
+	at ~ ~2 ~
+		as create @Moodolph 
+			@s.age = 200
 		end
 	end
-	/return 1
+	@s.action = 1
+end
+
+function guard_wand()
+	/tag @s add guardUse
+
+	if @n[type=player,distance=..6,tag=!guardUse]
+		/playsound minecraft:block.amethyst_cluster.place voice @a[distance=..10] ~ ~ ~ 0.5 1
+		/tellraw @s ["",{text:"Teleport!",color:green,shadow_color:-16777216}]
+		/execute at @s run particle minecraft:portal ~ ~ ~ 0.5 0.5 0.5 0 2000 force
+		/tp @s @n[type=player,distance=..6,tag=!guardUse]
+		/execute at @s run particle minecraft:portal ~ ~ ~ 0.5 0.5 0.5 0 2000 force
+		/effect give @n[type=player,distance=..6,tag=!guardUse] minecraft:absorption 5 2
+		/effect give @s minecraft:absorption 5 2
+		/effect give @s minecraft:resistance 1 3
+		@s.action = 1
+	else
+		/playsound minecraft:block.amethyst_cluster.break voice @a[distance=..10] ~ ~ ~ 0.5 1
+		/tellraw @s ["",{text:"No Player Found!",color:red,shadow_color:-16777216}]
+		@s.action = 0
+	end
+
+	/tag @s remove guardUse
+end
+
+function anvil_wand()
+	if @n[distance=..6,tag=enemy]
+		at @n[distance=..6,tag=enemy]
+			/summon falling_block ~ ~5 ~ {BlockState:{Name:"minecraft:anvil",Properties:{facing:"undefined"}},Silent:1b,Glowing:1b,Time:1,DropItem:0b,CancelDrop:1b,HurtEntities:1b,FallHurtMax:20,FallHurtAmount:10f,Motion:[0.0,-1.0,0.0]}
+		end
+		/playsound minecraft:block.anvil.land voice @a[distance=..5] ~ ~ ~ 0.5 0.5
+		tell @s "{GAnvil Smash!"
+		@s.action = 1
+	else
+		/playsound minecraft:block.anvil.land voice @a[distance=..5] ~ ~ ~ 0.5 1.5
+		tell @s "{RNo Enemy Found!"
+		@s.action = 0
+	end
+
+end
+
+function heal_fountain_wand()
+	/playsound minecraft:block.amethyst_block.resonate voice @a[distance=..10] ~ ~ ~ 0.5 1
+	as create @XPFountain
+		@s.age = 200
+	end
+	@s.action = 1
 end
 
 # ######### WAND CLICK LOGIC ###########
@@ -302,21 +350,20 @@ function check_wand()
 			$wand_name = $Wands[$idx][0]
 			$wand_cost = $Wands[$idx][1]
 			$wand_cd = $Wands[$idx][2] * 20
-			# $wand_slot = $Wands[$idx][3]
 			
 			if @s.mana >= 1 unless @s[$wand_name_cd]
-				/scoreboard players remove @s[gamemode=adventure] mana $wand_cost
-				/execute if function $namespace:$wand_name_wand run scoreboard players set @s[gamemode=adventure] $wand_name_cd $wand_cd
+				/function $namespace:$wand_name_wand
+				/execute if score @s action matches 1.. run scoreboard players set @s $wand_name_cd $wand_cd
+				/execute if score @s action matches 1.. run scoreboard players remove @s[gamemode=adventure] mana $wand_cost
 				@s.action = 0
 			else
-				/playsound minecraft:ui.button.click voice @s ~ ~ ~ 1 2
+				/playsound minecraft:ui.button.click voice @s ~ ~ ~ 0.5 2
 			end
 		end
 	end
 end
 
 function check_right_click()
-	# for @player in @Player
     as @Player
 		if @s.right_click at @s ~ ~1.625 ~ rotated @s
 			@s.right_click = False
@@ -324,7 +371,6 @@ function check_right_click()
 			pitch = @s.rx / 1000
 			yaw = @s.ry / 1000
         	as @s do check_wand()
-            
 		end
 	end
 end
@@ -338,7 +384,6 @@ function cooldown()
 
 	for $idx in $range(0,$len($Wands))
 		$wand_name = $Wands[$idx][0]
-		$wand_slot = $Wands[$idx][3]
 
 		/execute if score @s $wand_name_cd matches 1.. run scoreboard players remove @s $wand_name_cd 1
 	end
@@ -346,7 +391,7 @@ function cooldown()
 	##############################
 	######## WAND COLORS #########
 	switch @s.Class
-		case $classid in $range(0, $Classes - 1)
+		case $classid in $range(0, $Classes)
 			$index = $classid * 2
 			$wand1_name = $Wands[$index][0]
 			$wand1_slot = $Wands[$index][3]
@@ -371,52 +416,60 @@ function cooldown()
 	######### CLASS HANDLER #####
 	
 	switch @s.IDs
-		case $playerid in $range(1, 10)
+		case $playerid in $range(0, 10)
 			$idoffset = $playerid - 1
 			switch @s.Class
-				case $classid in $range(0, $Classes - 1)
-					
+				case $classid in $range(0, $Classes)
 					$index = $classid * 2
 					$wand1_name = $Wands[$index][0]
 					$wand1_slot = $Wands[$index][3]
 					$wand2_name = $Wands[$index + 1][0]
 					$wand2_slot = $Wands[$index + 1][3]
-					/execute as @s if score @s IDs matches $playerid positioned 100 -63 100 positioned ~ ~$idoffset ~$classid run item modify block ~ ~ ~ container.$wand1_slot jm:wand$wand1_slot_timer
-					/execute as @s if score @s IDs matches $playerid positioned 100 -63 100 positioned ~ ~$idoffset ~$classid run item modify block ~ ~ ~ container.$wand2_slot jm:wand$wand2_slot_timer
-
+					/execute as @s if score @s IDs matches $playerid positioned 100 -63 100 run item modify block ~ ~$idoffset ~$classid container.$wand1_slot jm:wand$wand1_slot_timer
+					/execute as @s if score @s IDs matches $playerid positioned 100 -63 100 run item modify block ~ ~$idoffset ~$classid container.$wand2_slot jm:wand$wand2_slot_timer
 				end
 			end
 		end
 	end
-
-	############################
-
-	# switch @s.SelectedWand
-	# 	case $idx in $range(0,$len($Wands))
-	# 		$wand_name = $Wands[$idx][0]
-	# 		$wand_display_name = $Wands[$idx][3]
-
-	# 		if @s[$wand_name_cd]
-	# 			/execute store result score @s cd_display run scoreboard players get @s $wand_name_cd 
-
-	# 			@s.cd_sec = @s.cd_display / 20
-	# 			@s.cd_tsec = (@s.cd_display % 20) / 2
-
-	# 			tell @s "{B$wand_display_name {RCooldown{-: {G(@s.cd_sec).{G(@s.cd_tsec){-s"
-	# 		end
-	# 	end
-	# end
 end
+
 
 clock tick
 	/execute as @a if items entity @s weapon.mainhand minecraft:carrot_on_a_stick store result score @s SelectedWand run data get entity @s SelectedItem.components."minecraft:custom_model_data".floats[0] 1
+	/execute as @a store result score @s SelectedSlot run data get entity @s SelectedItemSlot 1
 	check_right_click()
 	as @a do cooldown()
-	@Fireball.proj_1_age()
-	@SmallFireball.proj_2_age()
-	@TranqDart.proj_3_age()
-	@ShrinkDart.proj_4_age()
-	@HarmDart.proj_5_age()
-	process_scan()
+
+	as @a at @s
+		charge_tick()
+		spin_tick()
+		battle_field_tick()
+	end
+
+	as @e[tag=arrowAttack,limit=1]
+		/execute store result score Global arrattRot run data get entity @s Rotation[0]
+	end
+
+	at @e[tag=arrowAttack,limit=1]
+		arrow_tick()
+	end
+
+
+	as @e[tag=enemy,tag=blind]
+		if @s.blindTime > 0
+			/attribute @s minecraft:follow_range base set 0
+		else
+			/attribute @s minecraft:follow_range base set 32
+			/tag @s remove blind
+		end
+		@s.blindTime --
+	end
+
+	@Fireball.fireball_tick()
+	@HealBolt.hb_proj_tick()
+	@SmokeBomb.sb_proj_tick()
+	@SlowBomb.slb_proj_tick()
+	@Moodolph.moodolph_tick()
+	@XPFountain.xpfutn_tick()
 	as @a do @s.SelectedWand = 0
 end

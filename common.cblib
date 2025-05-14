@@ -29,11 +29,11 @@ define @Entity: @e
     tele_duration: teleport_duration int 1
 
 	function move_entity(pitch, yaw, force)
-		@s.vx = ((-sin(yaw)) * cos(pitch))/1000 * force
+		@s.vx = (((-sin(yaw)) * cos(pitch))/1000) * force
 		@s.vy = (-sin(pitch)) * force
 		coef1 = cos(yaw)
 		coef2 = cos(pitch)
-		@s.vz = (coef1 * coef2)/1000 * force
+		@s.vz = ((coef1 * coef2)/1000) * force
 
 		@s.rx = -pitch * 1000
 		@s.ry = -yaw * 1000
