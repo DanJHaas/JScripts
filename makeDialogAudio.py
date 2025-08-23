@@ -18,141 +18,45 @@ from pydub import AudioSegment
 from glob import glob
 from math import ceil
 from fileutilz import *
-import os
+from pathlib import Path
+import time
 import json
 import threading
 
 
+# structure of playsound cmd
+# jm.cutscene.dir.to.script.scriptname.lineNumber
+
 NAMESPACE 		= "jm"
-PROJECT 		= "loop"
+PROJECT 		= "cutscene"
 PATH 			= f"{NAMESPACE}.{PROJECT}"
 
-ASSETS 			= f"{Directories.RP_FOLDER}/assets/minecraft"
-DP_FUNC_DIR 	= f"{Directories.DP_FOLDER}/data/{PROJECT}/function"
+ASSETS 			= f"{Directories.RP_FOLDER}/assets/{PROJECT}"
 
 
 
-AUDIO_IN 		= "./Sounds"
+AUDIO_IN 		= "./DialogAudio"
 AUDIO_OUT 		= f"{ASSETS}/sounds/{PATH.replace('.', '/')}"
 SOUNDS_FILE 	= f"{ASSETS}/sounds.json"
 SOUNDS_JSON 	= {}
 
+AUDIO_PATH = lambda audio_name: f"{str(Path(f"{AUDIO_OUT}/{audio_name.parent}").relative_to(r"G:\MultiMC\instances\JeremyMapDev\.minecraft\resourcepacks\resourcepack\assets\cutscene\sounds")).replace("\\", ".")}.{audio_name.stem}"
 
 
 def main() -> None:
-	audio_files_paths = glob(f"{AUDIO_IN}/*")
-	audio_file_list: dict[AudioSegment] = {os.path.basename(file).split(".")[0].lower():AudioSegment.from_file(file) for file in audio_files_paths}
+	audio_files_paths = [Path(file) for file in glob(f"{AUDIO_IN}/**/*.ogg", recursive=True)]
+	audio_file_list: dict[Path|AudioSegment] = {file.relative_to(AUDIO_IN):AudioSegment.from_file(file) for file in audio_files_paths}
 
-	print("----- FOUND AUDIO -----")
+	print("----- FOUND CUTSCENE AUDIO -----")
 	for name in audio_file_list.keys():
 		print(f"found -> {name}")
-	print("-----------------------")
+	print("--------------------------------")
 
-
-	rp_thread = threading.Thread(None, setupResourcepack, "resourcepack", [audio_file_list])
-	dp_thread = threading.Thread(None, setupDatapack, "datapack", [audio_file_list])
-
-	rp_thread.start()
-	dp_thread.start()
-	rp_thread.join()
-	dp_thread.join()
+	setupResourcepack(audio_file_list)
 
 	while True:
 		if not threading.active_count() > 1:
 			break
-
-
-
-
-
-
-def setupDatapack(audio_file_list: dict):
-	'''
-	Scoreboards
-	AudioLoop
-		-> audioName: [0, 1] 
-		-> audioNameTimer: [n, 0]
-
-	'''
-	print("Making Datapack...")
-
-	makeFolder(DP_FUNC_DIR)
-		
-	makeMediaControls(audio_file_list)
-
-
-
-def makeMediaControls(audio_file_list: dict[AudioSegment]):
-	'''
-	start
-	PlayOnce
-	stop
-	tick
-	reset
-	mainTick
-	'''
-	
-	RESET_DATA = [
-		"# Written and Automated by Def_Cube",
-		"scoreboard objectives remove AudioLoop",
-		"scoreboard objectives add AudioLoop dummy",
-	]
-
-	MAIN_TICK_DATA = [
-		"# Written and Automated by Def_Cube",
-	]
-
-	STOPALL_DATA = [
-		"# Written and Automated by Def_Cube",
-	]
-
-	for audio_name, audio_file in audio_file_list.items():
-
-		audio_ticks =  ceil(len(audio_file)/50)
-		os.mkdir(f"{DP_FUNC_DIR}/{audio_name}")
-
-		RESET_DATA.append(f"scoreboard players set {audio_name} AudioLoop 0")
-		RESET_DATA.append(f"scoreboard players set {audio_name}Timer AudioLoop 0")
-
-		MAIN_TICK_DATA.append(f"execute if score {audio_name} AudioLoop matches 1 run function loop:{audio_name}/tick")
-
-		STOPALL_DATA.append(f"stopsound @a voice minecraft:{PATH}.{audio_name}")
-		STOPALL_DATA.append(f"scoreboard players set {audio_name} AudioLoop 0")
-		STOPALL_DATA.append(f"scoreboard players set {audio_name}Timer AudioLoop 0")
-
-		START_DATA = [
-			"# Written and Automated by Def_Cube",
-			f"stopsound @a voice minecraft:{PATH}.{audio_name}",
-			f"scoreboard players set {audio_name} AudioLoop 1",
-		]
-
-		STOP_DATA = [
-			"# Written and Automated by Def_Cube",
-			f"stopsound @a voice minecraft:{PATH}.{audio_name}",
-			f"scoreboard players set {audio_name} AudioLoop 0",
-			f"scoreboard players set {audio_name}Timer AudioLoop 0"
-		]
-
-		TICK_DATA = [
-			"# Written and Automated by Def_Cube",
-			f"execute unless score {audio_name}Timer AudioLoop matches 0 run scoreboard players remove {audio_name}Timer AudioLoop 1",
-			f"execute if score {audio_name}Timer AudioLoop matches 0 run scoreboard players set {audio_name}Timer AudioLoop {audio_ticks}",
-			f"execute as @a at @s if score {audio_name}Timer AudioLoop matches {audio_ticks} run playsound {PATH}.{audio_name} voice @s ~ ~ ~ 1",
-		]
-
-		PLAY_ONCE_DATA = [
-			"# Written and Automated by Def_Cube",
-			f"playsound {PATH}.{audio_name} voice @s ~ ~ ~ 1"
-		]
-
-		makeFile(f"{DP_FUNC_DIR}/{audio_name}/start.mcfunction", "\n".join(START_DATA))
-		makeFile(f"{DP_FUNC_DIR}/{audio_name}/stop.mcfunction", "\n".join(STOP_DATA))
-		makeFile(f"{DP_FUNC_DIR}/{audio_name}/tick.mcfunction", "\n".join(TICK_DATA))
-		makeFile(f"{DP_FUNC_DIR}/{audio_name}/play_once.mcfunction", "\n".join(PLAY_ONCE_DATA))
-
-	makeFile(f"{DP_FUNC_DIR}/reset.mcfunction", "\n".join(RESET_DATA))
-	makeFile(f"{DP_FUNC_DIR}/tick.mcfunction", "\n".join(MAIN_TICK_DATA))
-	makeFile(f"{DP_FUNC_DIR}/stopall.mcfunction", "\n".join(STOPALL_DATA))
 
 
 
@@ -164,7 +68,19 @@ def setupResourcepack(audio_file_list: dict) -> None:
 
 	makeFolder(AUDIO_OUT)
 	cleanFile(SOUNDS_FILE)
+	filesToBeMade = []
+	audio_name: Path
+	for audio_name, _ in audio_file_list.items():
+		if (str(audio_name.parent) != "."):
+			filesToBeMade.append(f"{AUDIO_OUT}/{audio_name.parent}")
 
+	for folder in list(set(filesToBeMade)):
+		print(folder)
+		makeFolder(folder)
+
+	time.sleep(1)
+
+	count = 0
 	for audio_name, audio_file in audio_file_list.items():
 		
 		audio_ticks = ceil(len(audio_file)/50)
@@ -172,7 +88,8 @@ def setupResourcepack(audio_file_list: dict) -> None:
 
 		makeAudioObject(audio_name, audio_ticks >= 200)
 
-		audioSaveThread = threading.Thread(None, exportAudio, audio_name, [audio_file, audio_name])
+		count += 1
+		audioSaveThread = threading.Thread(None, exportAudio, f"THREAD{count}", [audio_file, audio_name])
 		audioSaveThread.start()
 		
 		
@@ -183,26 +100,26 @@ def setupResourcepack(audio_file_list: dict) -> None:
 
 
 def exportAudio(audio_file: AudioSegment, audio_name: str) -> None:
-	audio_file.export(f"{AUDIO_OUT}/{audio_name}.ogg", format="ogg")
+	audio_file.export(f"{AUDIO_OUT}/{audio_name}", format="ogg")
 	print(f"saved \"{audio_name}\".")
 
 
-def makeAudioObject(name: str, stream: bool) -> None:
+def makeAudioObject(name: Path, stream: bool) -> None:
 	global SOUNDS_JSON
 	small_audio = {
-		f"{PATH}.{name}":{
+		f"{AUDIO_PATH(name)}":{
 			"sounds":[
-				f"{PATH.replace('.', '/')}/{name}"
+				f"{PROJECT}:{AUDIO_PATH(name).replace(".","/")}"
 			]
 		}
 	}
 
 
 	large_audio = {
-		f"{PATH}.{name}":{
+		f"{AUDIO_PATH(name)}":{
 			"sounds":[
 				{
-					"name":f"{PATH.replace('.', '/')}/{name}",
+					"name":f"{PROJECT}:{AUDIO_PATH(name).replace(".","/")}",
 					"stream": True
 				}
 			]

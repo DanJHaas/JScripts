@@ -11,22 +11,29 @@ import math
 $Wands = [
 	["charge", 			8,  9,   1],
 	["spin",   			7,  12,  2],
+	["heal_bolt", 		9,  12,  3],
 
-	["heal_bolt", 		9,  12,  1],
-	["battle_field", 	11, 11,  2],
-
-	["smoke_bomb", 		8,  8,   1],
-	["slow_bomb", 		9,  9,   2],
+	["battle_field", 	11, 11,  1],
+	["smoke_bomb", 		8,  8,   2],
+	["slow_bomb", 		9,  9,   3],
 
 	["golem", 			10, 10,  1],
 	["guard", 			4,  5,   2],
+	["anvil", 			8,  9,   3],
 
-	["anvil", 			8,  9,   1],
+	["heal_fountain", 	12, 12,  1],
 	["heal_fountain", 	12, 12,  2],
+	["heal_fountain", 	12, 12,  3],
+
+	["heal_fountain", 	12, 12,  1],
+	["heal_fountain", 	12, 12,  2],
+	["heal_fountain", 	12, 12,  3],
 ]
 
 
+
 $Classes = 5
+$WandsPerClass = 3
 $Proj_Distance = 64
 
 
@@ -348,7 +355,7 @@ function check_wand()
 	switch @s.SelectedWand
 		case $idx in $range(0,$len($Wands))
 			$wand_name = $Wands[$idx][0]
-			$wand_cost = $Wands[$idx][1]
+			$wand_cost = $Wands[$idx][1] * 5
 			$wand_cd = $Wands[$idx][2] * 20
 			
 			if @s.mana >= 1 unless @s[$wand_name_cd]
@@ -392,22 +399,17 @@ function cooldown()
 	######## WAND COLORS #########
 	switch @s.Class
 		case $classid in $range(0, $Classes)
-			$index = $classid * 2
-			$wand1_name = $Wands[$index][0]
-			$wand1_slot = $Wands[$index][3]
-			$wand2_name = $Wands[$index + 1][0]
-			$wand2_slot = $Wands[$index + 1][3]
+			$offset = $classid * $WandsPerClass
+			$endoffset = $WandsPerClass + $offset
+			for $index in $range($offset, $endoffset)
+				$wand_name = $Wands[$index][0]
+				$wand_slot = $Wands[$index][3]
 
-			if @s[$wand1_name_cd]
-				/scoreboard players set @s wand$wand1_slotstatus $on_cd_color
-			else
-				/scoreboard players set @s wand$wand1_slotstatus $off_cd_color
-			end
-
-			if @s[$wand2_name_cd]
-				/scoreboard players set @s wand$wand2_slotstatus $on_cd_color
-			else
-				/scoreboard players set @s wand$wand2_slotstatus $off_cd_color
+				if @s[$wand_name_cd]
+					/scoreboard players set @s wand$wand_slotstatus $on_cd_color
+				else
+					/scoreboard players set @s wand$wand_slotstatus $off_cd_color
+				end
 			end
 		end
 	end
@@ -420,13 +422,12 @@ function cooldown()
 			$idoffset = $playerid - 1
 			switch @s.Class
 				case $classid in $range(0, $Classes)
-					$index = $classid * 2
-					$wand1_name = $Wands[$index][0]
-					$wand1_slot = $Wands[$index][3]
-					$wand2_name = $Wands[$index + 1][0]
-					$wand2_slot = $Wands[$index + 1][3]
-					/execute as @s if score @s IDs matches $playerid positioned 100 -63 100 run item modify block ~ ~$idoffset ~$classid container.$wand1_slot jm:wand$wand1_slot_timer
-					/execute as @s if score @s IDs matches $playerid positioned 100 -63 100 run item modify block ~ ~$idoffset ~$classid container.$wand2_slot jm:wand$wand2_slot_timer
+					$offset = $classid * $WandsPerClass
+					$endoffset = $WandsPerClass + $offset
+					for $index in $range($offset, $endoffset)
+						$wand_slot = $Wands[$index][3]
+						/execute as @s if score @s IDs matches $playerid positioned 100 -63 100 run item modify block ~ ~$idoffset ~$classid container.$wand_slot jm:wand$wand_slot_timer
+					end
 				end
 			end
 		end

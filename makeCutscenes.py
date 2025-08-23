@@ -65,6 +65,7 @@ import math
 from enum import Enum
 from pathlib import Path
 from fileutilz import *
+from pydub import AudioSegment
 
 
 scene_counter = 0
@@ -72,7 +73,7 @@ DP_DIR = r"G:\MultiMC\instances\JeremyMapDev\.minecraft\saves\DevMolment\datapac
 CMDS_DIR = DP_DIR + r"\function"
 
 class Text:
-	def __init__(self, text: str, time: int):
+	def __init__(self, text: str, time: int, audioPath: str):
 		self.time = time
 		line = text.split(":", 1)
 		self.name: str = line[0]
@@ -88,15 +89,16 @@ class Text:
 		self.tag: str = self.name.replace(" ", "_")
 		self.text: str = line[1]
 		self.length: int = math.ceil(len(self.text)/30)
-		self.t = self.processText()
+		self.processedText = self.processText()
 		if self.name == "player":
-			self.output = f'execute if score dialog cutscene matches {scene_counter} as @r[gamemode=adventure] if score timer cutscene matches {self.time} run tellraw @a ["<",{{"selector":"@s","color":"red"}},">", {self.t[0]}]\n'
+			self.output = f'execute if score dialog cutscene matches {scene_counter} as @r[gamemode=adventure] if score timer cutscene matches {self.time} run tellraw @a ["<",{{"selector":"@s","color":"red"}},">", {self.processedText[0]}]\n'
 		else:
 			self.output = "".join([
 				f'execute if score dialog cutscene matches {scene_counter} if score timer cutscene matches {self.time} as @e[tag=dialog] at @s run tp @s ~ ~{self.length*0.3} ~\n',
-				f'execute if score dialog cutscene matches {scene_counter} if score timer cutscene matches {self.time} run tellraw @a ["<",{{"text":"{self.nickname}","color":"yellow"}},">", {self.t[0]}]\n',
-				f"execute if score dialog cutscene matches {scene_counter} at @e[tag={self.tag}, limit=1] if score timer cutscene matches {self.time} run summon text_display ~ ~2.5 ~ {{Tags:[\"dialog\"],billboard:\"center\",brightness:{{sky:15,block:15}},text:[\"<\",{{\"color\":\"yellow\",\"text\":\"{self.nickname}\"}},\">\",\" {self.t[1]}\"]}}\n",
-				f"execute if score dialog cutscene matches {scene_counter} at @e[tag={self.tag}, limit=1] if score timer cutscene matches {self.time} run playsound minecraft:entity.villager.ambient voice @a ~ ~ ~ 0.7\n"
+				f'execute if score dialog cutscene matches {scene_counter} if score timer cutscene matches {self.time} run tellraw @a ["<",{{"text":"{self.nickname}","color":"yellow"}},">", {self.processedText[0]}]\n',
+				f"execute if score dialog cutscene matches {scene_counter} at @e[tag={self.tag}, limit=1] if score timer cutscene matches {self.time} run summon text_display ~ ~2.5 ~ {{Tags:[\"dialog\"],billboard:\"center\",brightness:{{sky:15,block:15}},text:[\"<\",{{\"color\":\"yellow\",\"text\":\"{self.nickname}\"}},\">\",\" {self.processedText[1]}\"]}}\n",
+				# f"execute if score dialog cutscene matches {scene_counter} at @e[tag={self.tag}, limit=1] if score timer cutscene matches {self.time} run playsound minecraft:entity.villager.ambient voice @a ~ ~ ~ 0.7\n",
+				f"execute if score dialog cutscene matches {scene_counter} at @e[tag={self.tag}, limit=1] if score timer cutscene matches {self.time} run playsound {audioPath} voice @a ~ ~ ~ 1.0\n"
 			])
 
 	def processText(self):
@@ -124,7 +126,7 @@ class Text:
 				string += " " + word
 
 		string = "".join(storage) + f"\"{string}\"," + "\"\\n\""
-		display = display.replace("'", "\\'")
+		# display = display.replace("'", "\\'")
 		return [string, display]
 			
 				
@@ -221,7 +223,7 @@ class Command:
 				return f"execute if score timer cutscene matches {self.time} run function {function_name}"
 
 			case [a]:
-				raise TypeError(f"How? {a}")
+				raise TypeError(f"Invalid Command ({a})!")
 
 
 class Scene:
@@ -229,38 +231,65 @@ class Scene:
 		
 
 		self.dialog = scene_counter
-		self.scene = scene
-		self.texts = 0
+		self.scenePath = scene
+		self.mcSoundPath = lambda lineNum: f"cutscene:jm.cutscene.{str(self.scenePath.relative_to("dialog"))[:-4].replace("\\",".")}.{lineNum}"
+		self.mcSndError = "cutscene:jm.cutscene.error"
+		self.soundFile = lambda lineNum: f"DialogAudio\\{str(self.scenePath.relative_to("dialog"))[:-4]}\\{lineNum}.ogg"
+		self.trackTimes = []
+		self.trackTotalTime = 0
+		self.totalLines = 0
 		self.timeAdjust = False
 		self.textTime = 80
 		self.sceneScript = []
 		self.sceneComp = []
 		self.sceneOrdered = []
 		self.openScene()
+		self.processAudio()
+		self.sceneLength = self.trackTotalTime + (self.textTime * self.totalLines) 
 		self.parseScene()
-		self.sceneLength = self.texts * self.textTime
 		self.makeScene()
 		self.appendTick()
 
 
+	def processAudio(self) -> None:
 
-	def parseScene(self) -> Command|Text:
-		time_left = self.texts
+		for lineNum in range(1,self.totalLines+1):
+			try:
+				audioFileData = AudioSegment.from_file(self.soundFile(lineNum))
+				audio_ticks = math.ceil(len(audioFileData)/50)
+				self.trackTimes.append(audio_ticks)
+			except FileNotFoundError as e:
+				# error.ogg is 25 ticks
+				self.trackTimes.append(25)
+
+		self.trackTotalTime = sum(self.trackTimes)
+
+	def parseScene(self) -> None:
+		textLineCount = self.totalLines
+		TotalTime = self.trackTotalTime + (self.textTime * textLineCount)
 		for line in self.sceneScript:
-			if (line[0] == "!" or line[0] == "/"):
-				self.sceneComp.append(Command(line, time_left * self.textTime))
 
-				if (speed := self.find(CmdType.SPEED)) and not self.timeAdjust:
-					self.timeAdjust = True
-					self.textTime = speed[0].output
+
+			if (line[0] == "!" or line[0] == "/"):
+				self.sceneComp.append(Command(line, TotalTime))
 
 			else:
-				self.sceneComp.append(Text(line, time_left * self.textTime))
-				time_left -= 1
+
+				lineNum = self.totalLines - textLineCount + 1
+				sound = Path(self.soundFile(lineNum))
+
+				if sound.exists():
+					self.sceneComp.append(Text(line, TotalTime, self.mcSoundPath(lineNum)))
+				else:
+					self.sceneComp.append(Text(line, TotalTime, self.mcSndError))
+				
+
+				TotalTime -= (self.textTime) + self.trackTimes[lineNum-1]
+				textLineCount -= 1
 			
 
 	def openScene(self):
-		with open(self.scene, "r") as f:
+		with open(self.scenePath, "r") as f:
 			for line in f.readlines():
 				if line.strip():
 					if line[0] == "#":
@@ -268,7 +297,12 @@ class Scene:
 						continue
 
 					if not (line[0] == "!" or line[0] == "/"):
-						self.texts += 1
+						self.totalLines += 1
+					else:
+						if (speed := self.find(CmdType.SPEED)) and not self.timeAdjust:
+							self.timeAdjust = True
+							self.textTime = speed[0].output
+
 					self.sceneScript.append(line)
 
 	def find(self, cmdtype: CmdType) -> list[Command]:
@@ -306,9 +340,9 @@ class Scene:
 		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run scoreboard players set timer cutscene {self.sceneLength+2}")
 		self.sceneOrdered.append(f"execute unless score timer cutscene matches 0 if score dialog cutscene matches {self.dialog} if score delay cutscene matches 0 run scoreboard players remove timer cutscene 1\n")
 
-		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run kill @e[tag=dialog]\n")
-		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run tp @e[tag=actors] ~ ~-200 ~\n")
-		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run kill @e[tag=actors]\n")
+		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run kill @e[tag=dialog]")
+		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run tp @e[tag=actors] ~ ~-200 ~")
+		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run kill @e[tag=actors]")
 		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run scoreboard players set dialog cutscene 0\n")
 		self.order(CmdType.PURECOMMAND)
 		self.order(CmdType.FUNCTION)
@@ -317,8 +351,7 @@ class Scene:
 		self.sceneOrdered.append("execute unless score delay cutscene matches 0 run scoreboard players remove delay cutscene 1\n")
 		self.sceneOrdered.append(f"execute if score timer cutscene matches {self.sceneLength+1} run return 1\n")
 
-
-		with open(CMDS_DIR + "\\scripts\\" + self.scene.name.replace(".txt", ".mcfunction"), "w") as f:
+		with open(f"{CMDS_DIR}\\scripts\\{str(self.scenePath.relative_to("dialog").parent).lower()}\\{self.scenePath.name.replace(".txt", ".mcfunction")}", "w") as f:
 			for line in self.sceneOrdered:
 				if isinstance(line, str):
 					f.write(line + "\n")
@@ -327,7 +360,7 @@ class Scene:
 		
 	def appendTick(self):
 		with open(CMDS_DIR + "\\tick.mcfunction", "a") as f:
-			f.write(f"execute if score dialog cutscene matches {scene_counter} run " + f"function cutscene:scripts/{self.scene.name.replace(".txt", "")}\n")
+			f.write(f"execute if score dialog cutscene matches {scene_counter} run " + f"function cutscene:scripts/{str(self.scenePath.relative_to("dialog").parent).lower()}/{self.scenePath.name.replace(".txt", "")}\n")
 
 
 def getScenes() -> list[Path]:
@@ -338,11 +371,13 @@ def getScenes() -> list[Path]:
 
 if __name__ == "__main__":
 	cleanFolder(CMDS_DIR)
-	makeFolder(DP_DIR)
-	makeFolder(CMDS_DIR)
 	makeFolder(CMDS_DIR + "\\scripts")
 	scenes = getScenes()
 	makeFile(CMDS_DIR + "\\tick.mcfunction")
+
+
+	for scene in scenes:
+		makeFolder(f"{CMDS_DIR}\\scripts\\{str(scene.relative_to("dialog").parent).lower()}")
 
 	for scene in scenes:
 		scene_counter += 1

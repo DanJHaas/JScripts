@@ -13,6 +13,8 @@
 │ Comment: takes audio files (mp3, wav, etc.) and converts them to MC functions for looping
 ▼
 '''
+
+from Directories import *
 from pydub import AudioSegment
 from glob import glob
 from math import ceil
@@ -21,12 +23,11 @@ import os
 import json
 import threading
 
-INSTANCE_DIR	= "D:/MultiMC/instances/No NBT/.minecraft"
-ASSETS 			= f"{INSTANCE_DIR}/resourcepacks/resourcepack/assets/minecraft"
-DP_FUNC_DIR 	= f"{INSTANCE_DIR}/saves/Compound Tag Testing/datapacks/datapack/data/loop/function"
+ASSETS 			= f"{RP_FOLDER}/assets/audioloop"
+DP_FUNC_DIR 	= f"{DP_FOLDER}/data/loop/function"
 
 NAMESPACE 		= "jm.loop"
-AUDIO_IN 		= "./Sounds"
+AUDIO_IN 		= "./Audio"
 AUDIO_OUT 		= f"{ASSETS}/sounds/{NAMESPACE.replace('.', '/')}"
 SOUNDS_FILE 	= f"{ASSETS}/sounds.json"
 SOUNDS_JSON 	= {}
@@ -110,19 +111,19 @@ def makeMediaControls(audio_file_list: dict[AudioSegment]):
 
 		MAIN_TICK_DATA.append(f"execute if score {audio_name} AudioLoop matches 1 run function loop:{audio_name}/tick")
 
-		STOPALL_DATA.append(f"stopsound @a voice minecraft:{NAMESPACE}.{audio_name}")
+		STOPALL_DATA.append(f"stopsound @a voice audioloop:{NAMESPACE}.{audio_name}")
 		STOPALL_DATA.append(f"scoreboard players set {audio_name} AudioLoop 0")
 		STOPALL_DATA.append(f"scoreboard players set {audio_name}Timer AudioLoop 0")
 
 		START_DATA = [
 			"# Written and Automated by Def_Cube",
-			f"stopsound @a voice minecraft:{NAMESPACE}.{audio_name}",
+			f"stopsound @a voice audioloop:{NAMESPACE}.{audio_name}",
 			f"scoreboard players set {audio_name} AudioLoop 1",
 		]
 
 		STOP_DATA = [
 			"# Written and Automated by Def_Cube",
-			f"stopsound @a voice minecraft:{NAMESPACE}.{audio_name}",
+			f"stopsound @a voice audioloop:{NAMESPACE}.{audio_name}",
 			f"scoreboard players set {audio_name} AudioLoop 0",
 			f"scoreboard players set {audio_name}Timer AudioLoop 0"
 		]
@@ -131,12 +132,12 @@ def makeMediaControls(audio_file_list: dict[AudioSegment]):
 			"# Written and Automated by Def_Cube",
 			f"execute unless score {audio_name}Timer AudioLoop matches 0 run scoreboard players remove {audio_name}Timer AudioLoop 1",
 			f"execute if score {audio_name}Timer AudioLoop matches 0 run scoreboard players set {audio_name}Timer AudioLoop {audio_ticks}",
-			f"execute as @a at @s if score {audio_name}Timer AudioLoop matches {audio_ticks} run playsound {NAMESPACE}.{audio_name} voice @s ~ ~ ~ 1",
+			f"execute as @a at @s if score {audio_name}Timer AudioLoop matches {audio_ticks} run playsound audioloop:{NAMESPACE}.{audio_name} voice @s ~ ~ ~ 1",
 		]
 
 		PLAY_ONCE_DATA = [
 			"# Written and Automated by Def_Cube",
-			f"playsound {NAMESPACE}.{audio_name} voice @s ~ ~ ~ 1"
+			f"playsound audioloop:{NAMESPACE}.{audio_name} voice @s ~ ~ ~ 1"
 		]
 
 		makeFile(f"{DP_FUNC_DIR}/{audio_name}/start.mcfunction", "\n".join(START_DATA))
@@ -186,7 +187,7 @@ def makeAudioObject(name: str, stream: bool) -> None:
 	small_audio = {
 		f"{NAMESPACE}.{name}":{
 			"sounds":[
-				f"{NAMESPACE.replace('.', '/')}/{name}"
+				f"audioloop:{NAMESPACE.replace('.', '/')}/{name}"
 			]
 		}
 	}
@@ -196,7 +197,7 @@ def makeAudioObject(name: str, stream: bool) -> None:
 		f"{NAMESPACE}.{name}":{
 			"sounds":[
 				{
-					"name":f"{NAMESPACE.replace('.', '/')}/{name}",
+					"name":f"audioloop:{NAMESPACE.replace('.', '/')}/{name}",
 					"stream": True
 				}
 			]

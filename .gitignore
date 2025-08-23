@@ -2,11 +2,11 @@
 /Lib
 /Scripts
 /lasthash
+/Audio
+/DialogAudio
 MCsnapshotDev.code-workspace
 pyvenv.cfg
 fileserver.py
-fileutilz.py
-zippacks.py
 updateserver.py
 cbscript.lnk
 compileWands.bat

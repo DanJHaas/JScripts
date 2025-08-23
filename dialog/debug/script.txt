@@ -1,0 +1,20 @@
+!actor Puyogi -2 -63 -2 armorer east
+!actor Cube 1 -63 -2 butcher west
+!exitunseen 5
+Puyogi: Hello there Dan!
+Cube: Hi there Jeremy!
+
+Puyogi: What's that you have in your hand?
+#*Moves 1 block towards Cube*
+
+Cube: Oh this? This is my magical rotating floating cube!
+#*The Magical Rotating Floating Cube rotates while Cube is talking*
+
+Puyogi: Laaaaame. I have this cool firework particle and sound effect thats way cooler!
+#*Firework particles*
+#*Firework sounds*
+
+Cube: (Loudly) You trying to show me up makes me angry!
+Puyogi: (Loudly) You getting loud at me to test audio levels also makes me irrationally angry!
+Cube: (Quietly) My bad, I was just trying to test audio levels...
+Puyogi: (Quietly) Im sorry too, I just wanted to test them first...
