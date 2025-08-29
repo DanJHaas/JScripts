@@ -4,12 +4,19 @@
 Puyogi: Hello there Dan!
 Cube: Hi there Jeremy!
 
+/execute as @e[tag=puyogi, limit=1] at @s run tp @s ~1 ~ ~
 Puyogi: What's that you have in your hand?
 #*Moves 1 block towards Cube*
 
+/execute at @e[tag=cube, limit=1] positioned ~-1 ~1.5 ~ run function animated_java:spincube/summon {args:{}}
+/execute as @n[tag=aj.spincube.root] run function animated_java:spincube/animations/anim.spincube.spin/play
 Cube: Oh this? This is my magical rotating floating cube!
 #*The Magical Rotating Floating Cube rotates while Cube is talking*
+/execute as @n[tag=aj.spincube.root] run function animated_java:spincube/remove/this
 
+/execute at @e[tag=puyogi, limit=1] run summon firework_rocket ~ ~4 ~1 {LifeTime:20,FireworksItem:{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{explosions:[{shape:"large_ball",has_twinkle:true,has_trail:true,colors:[11279615],fade_colors:[2002722]},{shape:"small_ball",has_twinkle:true,has_trail:true,colors:[3733759],fade_colors:[9804942]}]}}}}
+/execute at @e[tag=puyogi, limit=1] run summon firework_rocket ~ ~2 ~ {LifeTime:20,FireworksItem:{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{explosions:[{shape:"large_ball",has_twinkle:true,has_trail:true,colors:[11279615],fade_colors:[2002722]},{shape:"small_ball",has_twinkle:true,has_trail:true,colors:[3733759],fade_colors:[9804942]}]}}}}
+/execute at @e[tag=puyogi, limit=1] run summon firework_rocket ~ ~3 ~-1 {LifeTime:20,FireworksItem:{id:"minecraft:firework_rocket",count:1,components:{"minecraft:fireworks":{explosions:[{shape:"large_ball",has_twinkle:true,has_trail:true,colors:[11279615],fade_colors:[2002722]},{shape:"small_ball",has_twinkle:true,has_trail:true,colors:[3733759],fade_colors:[9804942]}]}}}}
 Puyogi: Laaaaame. I have this cool firework particle and sound effect thats way cooler!
 #*Firework particles*
 #*Firework sounds*

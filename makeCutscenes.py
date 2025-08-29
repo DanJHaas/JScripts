@@ -20,10 +20,11 @@
 !speed <time(s|t)>
 !force <x y z> <distance> <direction>
 !actor <name> <x y z> <villager_type> <north|south|east|west>
-### TODO ### !lookat <all|name> <x y z>
+!cactor <name> <x y z> <north|south|east|west> <entity> <tags>
+!rotate <name> <block|angle|entity> <x, y, z | yaw, pitch | entity>
 !pause <time(s|t)>
+!runat <time(t)> <command>
 !exitunseen <distance>
-!function <function_name>
 /command
 
 ~~~~~~~~~~~~
@@ -62,6 +63,8 @@ villager_type = [
 
 import glob
 import math
+import json5
+import re
 from enum import Enum
 from pathlib import Path
 from fileutilz import *
@@ -71,6 +74,7 @@ from pydub import AudioSegment
 scene_counter = 0
 DP_DIR = r"G:\MultiMC\instances\JeremyMapDev\.minecraft\saves\DevMolment\datapacks\JDev\data\cutscene"
 CMDS_DIR = DP_DIR + r"\function"
+DEBUG = True
 
 class Text:
 	def __init__(self, text: str, time: int, audioPath: str):
@@ -138,8 +142,10 @@ class CmdType:
 	PAUSE = 3
 	SPEED = 4
 	EXITUNSEEN = 5
-	FUNCTION = 6
-	PURECOMMAND = 7
+	PURECOMMAND = 6
+	CUSTOMACTOR = 7
+	ROTATE = 8
+	RUNAT = 9
 
 class Command:
 	def __init__(self, command: str, time: int):
@@ -189,28 +195,68 @@ class Command:
 						direction = "180.0"
 
 				return f'execute if score dialog cutscene matches 0 if score timer cutscene matches 0 run summon villager {int(x)+1 if int(x) < 0 else int(x)}.5 {y} {int(z)+1 if int(z) < 0 else int(z)}.5 {{Silent:1b,Invulnerable:1b,Rotation:[{direction}f,0.0f],Tags:["{name.lower()}","actors"],CustomName:{{text:"{name.capitalize()}"}},NoAI:1b,VillagerData:{{profession:"minecraft:{type}",type:"minecraft:plains"}},Offers:{{}}}}'
+			
+			case ["!cactor", name, x, y, z, direction, entity, *inputTags]:
+				self.type = CmdType.CUSTOMACTOR
+				match(direction.lower()):
+					case "north":
+						direction = 180.0
+					case "south":
+						direction = 0.0
+					case "east":
+						direction = -90.0
+					case "west":
+						direction = 90.0
+					case _:
+						direction = 180.0
+
+				inputTags = " ".join(inputTags)
+
+				inputTags = re.sub(r"([0-9.]+)([a-zA-Z]+)", r"\g<1>", inputTags)
+				inputTags = re.sub(r"([a-zA-Z]\;)", r"", inputTags)
+
+				tagsData = json5.loads(inputTags)
+
+				tagsData["Silent"] = 1
+				tagsData["Invulnerable"] = 1
+				tagsData["NoAI"] = 1
+				tagsData["Rotation"] = [direction, 0.0]
+				tagsData["CustomNameVisible"] = 1
+
+				if "Tags" in tagsData:
+					tagsData["Tags"].extend([f"{name.lower()}","actors"])
+				else:
+					tagsData["Tags"] = [f"{name.lower()}","actors"]
+
+				if "CustomName" not in tagsData:
+					tagsData["CustomName"] = {'text': name}
+					
+
+
+				return f'execute if score dialog cutscene matches 0 if score timer cutscene matches 0 run summon {entity} {int(x)+1 if int(x) < 0 else int(x)}.5 {y} {int(z)+1 if int(z) < 0 else int(z)}.5 {json5.dumps(tagsData)}'
 
 			case ["!pause", time]:
 				self.type = CmdType.PAUSE
 				
-				if time.__contains__("t"):
-					time = float(time[:-1])
-					time = math.ceil(time)
-				else:
+				if "s" in time:
 					time = float(time[:-1])
 					time = math.ceil(time*20)
+				else:
+					time = float(time[:-1])
+					time = math.ceil(time)
+					
 
 				return f"execute if score timer cutscene matches {self.time+1} if score delay cutscene matches 0 run scoreboard players set delay cutscene {time}\n"
 			
 			case ["!speed", time]:
 				self.type = CmdType.SPEED
 				
-				if time.__contains__("t"):
-					time = float(time[:-1])
-					time = math.ceil(time)
-				else:
+				if "s" in time:
 					time = float(time[:-1])
 					time = math.ceil(time*20)
+				else:
+					time = float(time[:-1])
+					time = math.ceil(time)
 
 				return time
 
@@ -218,12 +264,36 @@ class Command:
 				self.type = CmdType.EXITUNSEEN
 				return f"execute at @e[tag=actors] if score timer cutscene matches 0 if entity @p[distance=..{distance}] run scoreboard players set timer cutscene 1"
 			
-			case ["!function", function_name]:
-				self.type = CmdType.FUNCTION
-				return f"execute if score timer cutscene matches {self.time} run function {function_name}"
+			# !rotate <name> <block|angle|entity> <x, y, z | yaw, pitch | entity>
+			case ["!rotate", name, *args]:
+				self.type = CmdType.ROTATE
 
-			case [a]:
-				raise TypeError(f"Invalid Command ({a})!")
+				match(args):
+
+					case ["block", x, y, z]:
+						return f"execute if score timer cutscene matches {self.time} as @e[tag={name.lower()}] run rotate @s facing {x} {y} {z}"
+					
+					case ["angle", yaw, pitch]:
+						return f"execute if score timer cutscene matches {self.time} as @e[tag={name.lower()}] run rotate @s {yaw} {pitch}"
+					
+					case ["entity", *entity]:
+						return f"execute if score timer cutscene matches {self.time} as @e[tag={name.lower()}] run rotate @s facing entity {" ".join(entity)}"
+					
+					case _:
+						print(f"Invalid argument !rotate {args}")
+
+				print("Invalid rotate command")
+
+			# !runat <time(t|s)> <command>
+			case ["!runat", time, *command]:
+				self.type = CmdType.RUNAT
+
+				command[0].replace("/", "")
+					
+				return f"execute if score timer cutscene matches {time} if score delay cutscene matches 0 run {" ".join(command)}"
+
+			case [*a]:
+				print(f"Invalid Command: {a}")
 
 
 class Scene:
@@ -256,17 +326,18 @@ class Scene:
 		for lineNum in range(1,self.totalLines+1):
 			try:
 				audioFileData = AudioSegment.from_file(self.soundFile(lineNum))
-				audio_ticks = math.ceil(len(audioFileData)/50)
-				self.trackTimes.append(audio_ticks)
-			except FileNotFoundError as e:
-				# error.ogg is 25 ticks
-				self.trackTimes.append(25)
+			except FileNotFoundError:
+				audioFileData = AudioSegment.from_file(Path("DialogAudio\\error.ogg"))
+			
+			audio_ticks = math.ceil(len(audioFileData)/50)
+			self.trackTimes.append(audio_ticks)
 
 		self.trackTotalTime = sum(self.trackTimes)
 
 	def parseScene(self) -> None:
 		textLineCount = self.totalLines
 		TotalTime = self.trackTotalTime + (self.textTime * textLineCount)
+
 		for line in self.sceneScript:
 
 
@@ -278,11 +349,7 @@ class Scene:
 				lineNum = self.totalLines - textLineCount + 1
 				sound = Path(self.soundFile(lineNum))
 
-				if sound.exists():
-					self.sceneComp.append(Text(line, TotalTime, self.mcSoundPath(lineNum)))
-				else:
-					self.sceneComp.append(Text(line, TotalTime, self.mcSndError))
-				
+				self.sceneComp.append(Text(line, TotalTime, self.mcSoundPath(lineNum) if sound.exists() else self.mcSndError))
 
 				TotalTime -= (self.textTime) + self.trackTimes[lineNum-1]
 				textLineCount -= 1
@@ -334,10 +401,20 @@ class Scene:
 	def makeScene(self):
 
 
+		self.sceneOrdered.append(f"# Written and Automated By Def_Cube")
+		if DEBUG:
+			self.sceneOrdered.append(f"# ~~~ Scene Information ~~~")
+			self.sceneOrdered.append(f"# Scene Length: {self.sceneLength} ticks")
+			self.sceneOrdered.append(f"# Dialog Line Count: {self.totalLines}")
+			self.sceneOrdered.append(f"# Text Time: {self.textTime} ticks")
+			self.sceneOrdered.append(f"# Track Times: {self.trackTimes} ticks per entry")
+			self.sceneOrdered.append(f"# ~~~~~~~~~~~~~~~~~~~~~~~~~")
+
 		self.order(CmdType.FORCE)
 		self.order(CmdType.ACTOR)
+		self.order(CmdType.CUSTOMACTOR)
 		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run scoreboard players set dialog cutscene {self.dialog}")
-		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run scoreboard players set timer cutscene {self.sceneLength+2}")
+		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run scoreboard players set timer cutscene {self.sceneLength + 2}")
 		self.sceneOrdered.append(f"execute unless score timer cutscene matches 0 if score dialog cutscene matches {self.dialog} if score delay cutscene matches 0 run scoreboard players remove timer cutscene 1\n")
 
 		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run kill @e[tag=dialog]")
@@ -345,11 +422,12 @@ class Scene:
 		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run kill @e[tag=actors]")
 		self.sceneOrdered.append(f"execute if score timer cutscene matches 0 run scoreboard players set dialog cutscene 0\n")
 		self.order(CmdType.PURECOMMAND)
-		self.order(CmdType.FUNCTION)
+		self.order(CmdType.RUNAT)
+		self.order(CmdType.ROTATE)
 		self.order(CmdType.EXITUNSEEN)
 		self.order(CmdType.PAUSE, "Text")
 		self.sceneOrdered.append("execute unless score delay cutscene matches 0 run scoreboard players remove delay cutscene 1\n")
-		self.sceneOrdered.append(f"execute if score timer cutscene matches {self.sceneLength+1} run return 1\n")
+		self.sceneOrdered.append(f"execute if score timer cutscene matches {self.sceneLength + 1} run return 1\n")
 
 		with open(f"{CMDS_DIR}\\scripts\\{str(self.scenePath.relative_to("dialog").parent).lower()}\\{self.scenePath.name.replace(".txt", ".mcfunction")}", "w") as f:
 			for line in self.sceneOrdered:
@@ -395,27 +473,3 @@ if __name__ == "__main__":
 	makeFile(CMDS_DIR + "\\load.mcfunction", "\n".join(LOAD))
 
 
-
-
-'''
-
-TODO: 
-direction = [
-north,
-south,
-east,
-west
-]
-direction should use the rotate command to allow a villager to look at a specific place
-
-
-
-
-
-
-
-
-
-
-
-'''
