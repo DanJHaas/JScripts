@@ -17,13 +17,13 @@
 """
 ~~~ docs ~~~
 
-!speed <time(s|t)>
+!speed <time(t|s)>
 !force <x y z> <distance> <direction>
 !actor <name> <x y z> <villager_type> <north|south|east|west>
 !cactor <name> <x y z> <north|south|east|west> <entity> <tags>
 !rotate <name> <block|angle|entity> <x, y, z | yaw, pitch | entity>
-!pause <time(s|t)>
-!runat <time(t)> <command>
+!pause <time(t|s)>
+!runat <time(t|s)> <command>
 !exitunseen <distance>
 /command
 
@@ -159,7 +159,7 @@ class Command:
 		if "s" in time:
 			time = float(time[:-1])
 			return math.ceil(time*20)
-		else if "t" in time:
+		elif "t" in time:
 			time = float(time[:-1])
 			return math.ceil(time)
 		else:
@@ -249,14 +249,14 @@ class Command:
 			case ["!pause", time]:
 				self.type = CmdType.PAUSE
 				
-				time = convertTime(time)
+				time = self.convertTime(time)
 
 				return f"execute if score timer cutscene matches {self.time+1} if score delay cutscene matches 0 run scoreboard players set delay cutscene {time}\n"
 			
 			case ["!speed", time]:
 				self.type = CmdType.SPEED
 				
-				time = convertTime(time)
+				time = self.convertTime(time)
 
 				return time
 
@@ -290,7 +290,7 @@ class Command:
 
 				command[0].replace("/", "")
 
-				time = convertTime(time)
+				time = self.convertTime(time)
 					
 				return f"execute if score timer cutscene matches {time} if score delay cutscene matches 0 run {" ".join(command)}"
 
