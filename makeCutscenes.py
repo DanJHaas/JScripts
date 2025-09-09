@@ -154,8 +154,19 @@ class Command:
 		self.istimed = False
 		self.type = None
 		self.output = self.getCommand()
-	
 
+	def convertTime(self, time: str) -> int:
+		if "s" in time:
+			time = float(time[:-1])
+			return math.ceil(time*20)
+		else if "t" in time:
+			time = float(time[:-1])
+			return math.ceil(time)
+		else:
+			time = float(time)
+			return math.ceil(time)
+
+	
 	def getCommand(self) -> str:
 
 		if self.cmd[0] == "/":
@@ -238,25 +249,14 @@ class Command:
 			case ["!pause", time]:
 				self.type = CmdType.PAUSE
 				
-				if "s" in time:
-					time = float(time[:-1])
-					time = math.ceil(time*20)
-				else:
-					time = float(time[:-1])
-					time = math.ceil(time)
-					
+				time = convertTime(time)
 
 				return f"execute if score timer cutscene matches {self.time+1} if score delay cutscene matches 0 run scoreboard players set delay cutscene {time}\n"
 			
 			case ["!speed", time]:
 				self.type = CmdType.SPEED
 				
-				if "s" in time:
-					time = float(time[:-1])
-					time = math.ceil(time*20)
-				else:
-					time = float(time[:-1])
-					time = math.ceil(time)
+				time = convertTime(time)
 
 				return time
 
@@ -289,6 +289,8 @@ class Command:
 				self.type = CmdType.RUNAT
 
 				command[0].replace("/", "")
+
+				time = convertTime(time)
 					
 				return f"execute if score timer cutscene matches {time} if score delay cutscene matches 0 run {" ".join(command)}"
 
